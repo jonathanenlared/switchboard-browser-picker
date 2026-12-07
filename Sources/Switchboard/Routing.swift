@@ -98,8 +98,8 @@ enum Browsers {
             .sorted { $0.2.localizedStandardCompare($1.2) == .orderedAscending }
             .flatMap { appURL, bundleID, name -> [BrowserOption] in
                 let icon = NSWorkspace.shared.icon(forFile: appURL.path)
-                let profiles = chromiumProfiles(for: bundleID)
-                guard profiles.count > 1 else {
+                let profiles = bundleID == ArdiaProfiles.bundleID ? Ardia.profiles() : chromiumProfiles(for: bundleID)
+                guard !profiles.isEmpty, profiles.count > 1 || bundleID == ArdiaProfiles.bundleID else {
                     return [BrowserOption(id: bundleID, appName: name, title: name, icon: icon, target: Target(browser: bundleID))]
                 }
                 return profiles.map { profile in
@@ -123,10 +123,15 @@ enum Browsers {
     }
 }
 
+@MainActor
 enum Launcher {
     @discardableResult
     static func open(_ url: URL, in target: Target) -> Bool {
         guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: target.browser) else { return false }
+        if target.browser == ArdiaProfiles.bundleID, let profile = target.profile {
+            Task { await Ardia.open(url, profile: profile, appURL: appURL, privateWindow: target.privateWindow == true) }
+            return true
+        }
         let configuration = NSWorkspace.OpenConfiguration()
         let flags = BrowserFamily.launchFlags(for: target)
         if flags.isEmpty {

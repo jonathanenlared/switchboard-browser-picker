@@ -48,6 +48,29 @@ check(profiles.map(\.directory) == ["Default", "Profile 2", "Profile 10"], "prof
 check(profiles.map(\.name) == ["Personal", "Work", "Side Project"], "profile display names")
 check(BrowserFamily.chromiumProfiles(localState: Data("nope".utf8)).isEmpty, "bad Local State yields no profiles")
 
+let ardiaSession = #"{"profiles":{"work-id":{"id":"work-id","name":"Work"},"default":{"id":"default","name":"Personal"},"empty":{"name":""},"bad":{"name":7}},"profileOrder":["work-id","missing","default","work-id","bad","empty"]}"#
+let ardiaProfiles = ArdiaProfiles.profiles(session: Data(ardiaSession.utf8))
+check(ardiaProfiles.map(\.directory) == ["work-id", "default", "empty"], "Ardia preserves sidebar order and stable IDs, skips deleted and invalid profiles, deduplicates")
+check(ardiaProfiles.map(\.name) == ["Work", "Personal", "empty"], "Ardia profile names and empty-name fallback")
+check(ArdiaProfiles.profiles(session: Data("{}".utf8)).isEmpty, "missing Ardia metadata yields no profiles")
+check(ArdiaProfiles.profiles(session: Data("invalid".utf8)).isEmpty, "malformed Ardia metadata yields no profiles")
+let ardiaURL = URL(string: "https://example.com/path?q=a%26b&other=1#fragment")!
+let ardiaData = URL(fileURLWithPath: "/Users/example/Library/Application Support/com.ardia.browser")
+let ardiaArguments = try! ArdiaProfiles.openArguments(url: ardiaURL, profile: "work-id", dataDirectory: ardiaData)
+check(Array(ardiaArguments.prefix(5)) == ["--data-dir", ardiaData.path, "call", "apply", "--params"] && ardiaArguments.last == "--json", "Ardia uses the official native CLI call interface")
+let ardiaParams = try! JSONSerialization.jsonObject(with: Data(ardiaArguments[5].utf8)) as! [String: Any]
+let ardiaOpen = (ardiaParams["ops"] as! [[String: Any]])[0]
+check(ardiaOpen["profile"] as? String == "work-id" && ardiaOpen["activate"] as? Bool == true && ardiaOpen["urls"] as? [String] == [ardiaURL.absoluteString], "Ardia preserves profile ID, activation and URL encoding in JSON")
+check(ArdiaProfiles.didOpen(Data(#"{"ok":true,"applied":1,"results":[{"op":"open","tabs":["tab-1"]}]}"#.utf8)), "Ardia confirms one opened tab")
+for response in [#"{"ok":false,"applied":0,"results":[]}"#, #"{"ok":true,"applied":1,"results":[{"op":"open","tabs":[]}]}"#, "invalid"] {
+    check(!ArdiaProfiles.didOpen(Data(response.utf8)), "Ardia rejects failed, empty or malformed replies")
+}
+let ardiaTarget = Target(browser: ArdiaProfiles.bundleID, profile: "work-id")
+let ardiaConfig = Config(rules: [Rule(hosts: ["example.com"], open: ardiaTarget)])
+let ardiaRoundTrip = try! JSONDecoder().decode(Config.self, from: JSONEncoder().encode(ardiaConfig))
+check(ardiaRoundTrip.target(for: ardiaURL, sourceApp: nil) == ardiaTarget, "Ardia profile targets survive saved rule round-trip")
+check(BrowserFamily.launchFlags(for: ardiaTarget).isEmpty, "Ardia never gets unsupported Chromium profile-directory flags")
+
 check(Rule.normalizedHost("https://www.GitHub.com/morluto/rea") == "github.com", "pasted URL normalizes to host")
 check(Rule.normalizedHost(" notion.so/page ") == "notion.so", "bare host with path normalizes")
 check(Rule.normalizedHost("   ") == nil, "blank host is rejected")

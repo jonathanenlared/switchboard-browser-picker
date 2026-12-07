@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/ff1d79e7-b350-4fae-b66b-3ff6fc28645f
 ## Features
 
 - **Picker at the cursor.** Links without a rule open a small panel next to your mouse. Press `1`–`9` or click a row.
-- **One row per profile.** Chrome, Brave, Edge, Vivaldi, Opera and Chromium profiles each get their own row.
+- **One row per profile.** Chrome, Brave, Edge, Vivaldi, Opera, Chromium and Ardia profiles each get their own row.
 - **Rules.** Send links to a browser by site, by URL pattern, or by the app you clicked them in.
 - **Remember with ⌘.** Hold `⌘` while picking a browser to always open that site there.
 - **Private windows.** Hold `⌥` while picking, or set a rule to always open privately (Chromium and Firefox families).
@@ -104,11 +104,33 @@ Settings saves everything to `~/Library/Application Support/Switchboard/config.j
 - `hosts` matches the domain and all its subdomains. `example.com` also matches `www.example.com`.
 - `urlPattern` is a case-insensitive regular expression, tested against the full URL.
 - `sourceApps` lists the bundle IDs of the apps the link may come from.
-- `profile` is the Chromium profile directory (`Default`, `Profile 1`, …), not its display name.
+- `profile` is the Chromium profile directory (`Default`, `Profile 1`, …), or the Ardia profile ID, not its display name.
 - `defaultTarget` opens unmatched links without the picker. Leave it `null` to always ask.
 - `cleanLinks` removes tracking parameters and unwraps redirect links before rules match. Defaults to `true`.
 
 To find an app's bundle ID, run `osascript -e 'id of app "Google Chrome"'`.
+
+### Ardia profiles
+
+Install Ardia's official **Command Line** plugin in **Ardia Settings › Plugins**.
+Switchboard finds `ardia` in `~/.local/bin`, Ardia's managed Programs folder,
+or the usual Homebrew locations; it does not depend on a shell's `PATH`.
+
+Profiles are read from `~/Library/Application Support/com.ardia.browser/session.json`
+in sidebar order, including when Ardia is closed. Only profile IDs and names are
+used; Switchboard never changes Ardia's session file. If discovery is unavailable,
+the ordinary Ardia app entry remains available. macOS may require permission for
+Switchboard to read Ardia's app data under **Privacy & Security › Files & Folders**.
+
+Selecting a profile starts Ardia if needed, waits for its Command Line plugin,
+then uses the official `ardia call apply` command with one profile-targeted `open` operation and
+brings Ardia forward. The profile ID comes from Ardia, not a Chromium directory.
+Private opening through an Ardia profile is not supported: Switchboard reports
+an error rather than opening the URL in a normal tab. CLI failures also show an
+error; tab-opening commands are never retried or redirected to another profile.
+
+This integration follows Ardia's [official CLI documentation](https://github.com/ardia-browser/ardia/blob/main/apps/docs/docs/cli/call.mdx)
+and [session format](https://github.com/ardia-browser/ardia/blob/main/crates/ardia-state/src/persistence/session.rs).
 
 ## Build from source
 
